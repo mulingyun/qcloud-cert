@@ -1,11 +1,3 @@
-# 腾讯云证书自动续订 · 飞牛 fnOS 原生应用
-
-通过腾讯云 DNSPod API 自动签发与续订 Let's Encrypt 免费证书，并应用到飞牛 NAS 系统管理界面，全程无人值守。
-
-打包产物：`qcloud-cert.fpk`（本地调试包，未签名）。
-
----
-
 ## 一、工作机制
 
 ```
@@ -18,7 +10,7 @@
   → 守护进程每 3 小时巡检，到期自动续订并部署
 ```
 
-- **DNS-01 验证**：不占用 80/443 端口，无需开放外网端口。
+
 - **完整证书链**：部署 `fullchain.pem`，解决飞牛 APP / iOS / macOS 提示"证书不可信"。
 - **自包含**：acme.sh 内置于应用包，无需在 NAS 上额外安装；证书与配置存于应用数据目录，卸载即清理。
 
@@ -30,17 +22,12 @@
 
 - 域名解析托管在**腾讯云 DNSPod**（腾讯云买的域名默认即是）。
 - 腾讯云**API 密钥**（SecretId / SecretKey），获取地址：https://console.cloud.tencent.com/cam/capi ，建议用子账号并只授予 DNSPod 域名解析读写权限。
-- 本包为 `--nosign` 本地调试包，安装时系统会提示"未经验证的应用"，按提示确认即可。正式分发需申请开发者证书重新签名。
 
 ### 2. 安装
 
 飞牛应用中心 → 手动安装 → 选择 `qcloud-cert.fpk`。
+应用已上架 飞牛应用中心 等待审核
 
-或使用命令行：
-
-```bash
-appcenter-cli install-fpk qcloud-cert.fpk
-```
 
 ### 3. 填写安装向导
 
@@ -60,7 +47,6 @@ appcenter-cli install-fpk qcloud-cert.fpk
 飞牛系统管理界面的证书必须先由用户在界面登记一次，应用才能找到系统证书的真实路径。
 
 1. 打开飞牛「应用文件」，进入 **`qcloud-cert/certs`**，找到 `fullchain.pem` 与 `privkey.pem`。
-   - 若该目录下没有，可通过 SSH 查看 `${TRIM_PKGVAR}/certs/`。
 2. 飞牛网页 → **设置 → 安全性 → SSL 证书 → 导入证书**：
    - 证书内容：`fullchain.pem` 全部内容
    - 私钥内容：`privkey.pem` 全部内容
@@ -82,11 +68,11 @@ appcenter-cli install-fpk qcloud-cert.fpk
   - 立即续订并部署：强制重新签发并部署到飞牛系统。
   - 刷新状态。
 
-页面经飞牛统一网关访问（`/app/qcloud-cert`），复用 NAS 登录态；操作按钮仅管理员可用。入口图标在 `app/ui/images/`，页面文件在 `app/ui/`，后端为 `app/server.py`（监听 `app.sock`，Python 标准库实现，无额外依赖）。
+页面经飞牛统一网关访问（`/app/qcloud-cert`），复用 NAS 登录态。
 
 ---
 
-## 三·补、修改配置
+## 三、补·修改配置
 
 应用设置页可重新填写域名、密钥等，保存后自动重新签发并部署。
 
@@ -94,8 +80,6 @@ appcenter-cli install-fpk qcloud-cert.fpk
 
 ## 四、常见问题
 
-**Q：打开图标显示 Bad Gateway，随后应用自动停用？**
-网关已通、但后端 Web 服务未就绪或 Socket 无权限。v1.0.2 已修复：Socket 创建后设为 `666`（网关进程需写权限连接）、Python 解释器自动探测、Web 进程崩溃时 status 会自愈重启，且不再因 Web 抖动判定应用停止。若仍异常，SSH 查看 `${TRIM_PKGVAR}/web.log` 与 `info.log`。
 
 **Q：安装时报"无法安装 / 执行脚本出错且原因未知"？**
 本版本已修复该问题。原因是旧版安装回调在首次签发失败时返回了非零码，导致飞牛判定安装失败。现在签发改为后台异步执行，安装本身必定成功。若仍遇到，SSH 查看 `${TRIM_PKGVAR}/cert.log` 与安装提示信息。
@@ -111,7 +95,7 @@ appcenter-cli install-fpk qcloud-cert.fpk
 
 **Q：如何查看证书状态与日志？**
 - 日志：`${TRIM_PKGVAR}/cert.log`、`${TRIM_PKGVAR}/daemon.log`
-- 状态：SSH 执行 `bash ${TRIM_APPDEST}/certctl.sh status`
+
 
 ---
 
@@ -141,18 +125,7 @@ qcloud-cert/
 └── qcloud-cert.fpk       # 打包产物
 ```
 
-## 六、重新构建
-
-在 Windows 上（本目录同级有 `fnpack.exe`）：
-
-```bash
-cd qcloud-cert
-../fnpack.exe build --nosign
-```
-
-正式发布：`../fnpack.exe cert import -key developer.key -crt developer.crt` 导入开发者证书后，去掉 `--nosign` 重新打包。
-
-## 七、安全说明
+## 六、安全说明
 
 - 应用以 root 运行：因为需要写 `/usr/trim/var/trim_connect/ssls/` 并 reload systemd 服务。应用无网络监听、无 Web 入口，攻击面小。
 - 密钥仅存于应用配置目录 `${TRIM_PKGETC}/config.conf`，权限 600，不写入日志。

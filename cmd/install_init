@@ -1,0 +1,7 @@
+#!/bin/bash
+APP="${TRIM_APPDEST:-/var/apps/qcloud-cert/target}"
+for f in certctl.sh daemon.sh diag.sh; do
+  [ -f "$APP/$f" ] && chmod +x "$APP/$f" 2>/dev/null || true
+done
+[ -f "$APP/acme/acme.sh" ] && chmod +x "$APP/acme/acme.sh" 2>/dev/null || true
+exit 0

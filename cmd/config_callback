@@ -1,0 +1,12 @@
+#!/bin/bash
+APPBASE="${TRIM_APPDEST:-/var/apps/qcloud-cert/target}"
+CTL="$APPBASE/certctl.sh"
+LOGF="${TRIM_TEMP_LOGFILE:-/dev/null}"
+
+if bash "$CTL" write-config; then
+  echo "配置已保存。正在后台重新签发并应用证书，请稍后查看证书状态。" > "$LOGF"
+  nohup bash -c "bash '$CTL' issue && bash '$CTL' deploy" >> "${TRIM_PKGVAR}/cert.log" 2>&1 </dev/null &
+else
+  echo "配置写入失败，请检查域名与密钥是否填写完整。" > "$LOGF"
+fi
+exit 0

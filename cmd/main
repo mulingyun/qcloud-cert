@@ -1,0 +1,111 @@
+#!/bin/bash
+
+LOG_FILE="${TRIM_PKGVAR}/info.log"
+PID_FILE="${TRIM_PKGVAR}/app.pid"
+WEB_PID_FILE="${TRIM_PKGVAR}/web.pid"
+APPBASE="${TRIM_APPDEST:-/var/apps/qcloud-cert/target}"
+DAEMON="$APPBASE/daemon.sh"
+CTL="$APPBASE/certctl.sh"
+SERVER="$APPBASE/server.py"
+DIAG="$APPBASE/diag.sh"
+run_diag() { [ -f "$DIAG" ] && bash "$DIAG" >/dev/null 2>&1 || true; }
+
+export PATH=/var/apps/python312/target/bin:$PATH
+
+find_python() {
+  local p
+  for p in /var/apps/python312/target/bin/python3 python3 python; do
+    if command -v "$p" >/dev/null 2>&1; then echo "$p"; return 0; fi
+    [ -x "$p" ] && { echo "$p"; return 0; }
+  done
+  return 1
+}
+
+log_msg() { echo "$(date '+%Y-%m-%d %H:%M:%S') - $1" >> "$LOG_FILE"; }
+
+check_process() { kill -0 "$1" 2>/dev/null; }
+
+pid_from() {
+  local f="$1" p=""
+  [ -f "$f" ] && p="$(head -n 1 "$f" | tr -d '[:space:]')"
+  if [ -n "$p" ] && check_process "$p"; then echo "$p"; else rm -f "$f"; echo ""; fi
+}
+
+kill_pid_file() {
+  local f="$1" pid
+  pid="$(pid_from "$f")"
+  [ -z "$pid" ] && return 0
+  kill -TERM "$pid" 2>/dev/null || true
+  local count=0
+  while check_process "$pid" && [ "$count" -lt 10 ]; do sleep 1; count=$((count + 1)); done
+  check_process "$pid" && kill -KILL "$pid" 2>/dev/null || true
+  rm -f "$f"
+}
+
+web_socket() { printf '%s' "$APPBASE/app.sock"; }
+
+web_is_healthy() {
+  local p; p="$(pid_from "$WEB_PID_FILE")"
+  [ -n "$p" ] && [ -S "$(web_socket)" ]
+}
+
+start_web() {
+  web_is_healthy && return 0
+  local old; old="$(pid_from "$WEB_PID_FILE")"
+  if [ -n "$old" ]; then
+    log_msg "Web socket missing, restarting web server (old pid=$old)"
+    kill -TERM "$old" 2>/dev/null || true
+    local c=0
+    while check_process "$old" && [ "$c" -lt 5 ]; do sleep 1; c=$((c + 1)); done
+    check_process "$old" && kill -KILL "$old" 2>/dev/null || true
+    rm -f "$WEB_PID_FILE"
+  fi
+  rm -f "$(web_socket)"
+  local py; py="$(find_python)" || { log_msg "No python interpreter found for web server"; return 1; }
+  log_msg "Starting web server with $py ..."
+  "$py" -u "$SERVER" >> "$LOG_FILE" 2>&1 &
+  printf "%s" "$!" > "$WEB_PID_FILE"
+  local i=0
+  while [ "$i" -lt 10 ]; do
+    web_is_healthy && return 0
+    sleep 1; i=$((i + 1))
+  done
+  log_msg "Web server failed to create socket, see web.log"
+  return 1
+}
+
+start_all() {
+  if [ -z "$(pid_from "$PID_FILE")" ]; then
+    log_msg "Starting cert daemon ..."
+    bash "$DAEMON" >> "$LOG_FILE" 2>&1 &
+    printf "%s" "$!" > "$PID_FILE"
+  fi
+  start_web || true
+  return 0
+}
+
+stop_all() {
+  log_msg "Stopping services ..."
+  kill_pid_file "$WEB_PID_FILE"
+  kill_pid_file "$PID_FILE"
+  return 0
+}
+
+status_all() {
+  local a
+  start_web >/dev/null 2>&1 || true
+  a="$(pid_from "$PID_FILE")"
+  if [ -z "$a" ]; then
+    start_all >/dev/null 2>&1 || true
+    a="$(pid_from "$PID_FILE")"
+  fi
+  [ -n "$a" ] && return 0
+  return 3
+}
+
+case "${1:-}" in
+  start)  run_diag; start_all; run_diag ;;
+  stop)   stop_all ;;
+  status) run_diag; status_all && exit 0 || exit 3 ;;
+  *) exit 1 ;;
+esac

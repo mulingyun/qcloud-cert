@@ -1,0 +1,17 @@
+appname      = qcloud-cert
+version      = 1.1.7
+display_name = 腾讯云证书自动续订
+desc         = 通过腾讯云 DNSPod API 自动签发与续订 Let's Encrypt 免费证书并应用到飞牛管理界面，全程无人值守。<br><b>使用方法：</b><br>1. 域名需解析到本机，并由腾讯云 DNSPod 托管；<br>2. 安装向导填写域名、腾讯云 SecretId/SecretKey（密钥获取：https://console.cloud.tencent.com/cam/capi ，需授予 DNSPod 解析读写权限）；<br>3. 首次使用请到飞牛「设置→安全性→SSL证书」，用应用文件/qcloud-cert/certs 下的 fullchain.pem 与 privkey.pem 手动导入一次，之后应用自动接管续订；<br>4. 桌面「证书续订」图标可查看证书状态与运行日志，并提供「测试（巡检一次）」和「立即续订并部署」按钮；<br>5. 每 3 小时自动巡检，证书到期前 30 天自动续签并部署，无需人工干预。<br>证书与密钥仅保存在本机应用数据目录，不写入日志。
+source       = thirdparty
+platform     = all
+maintainer   = 慕凌云
+distributor  = 慕凌云
+
+os_min_version = 1.1.3100
+install_dep_apps = python312
+
+desktop_uidir        = ui
+desktop_applaunchname = qcloud-cert.main
+
+ctl_stop   = true
+checkport  = false

@@ -1,0 +1,16 @@
+#!/bin/bash
+APPBASE="${TRIM_APPDEST:-/var/apps/qcloud-cert/target}"
+CTL="$APPBASE/certctl.sh"
+LOGF="${TRIM_TEMP_LOGFILE:-/dev/null}"
+DIAG="$APPBASE/diag.sh"
+[ -f "$DIAG" ] && bash "$DIAG" >/dev/null 2>&1 || true
+
+if bash "$CTL" write-config; then
+  echo "配置已保存。正在后台申请证书，完成后请到飞牛「设置 → 安全性 → SSL证书」用共享目录 qcloud-cert/certs 中的 fullchain.pem / privkey.pem 手动导入一次，之后本应用自动接管续订。" > "$LOGF"
+else
+  echo "配置写入失败，请在应用设置中重新填写域名与腾讯云密钥。" > "$LOGF"
+  exit 0
+fi
+
+nohup bash "$CTL" issue >> "${TRIM_PKGVAR}/cert.log" 2>&1 </dev/null &
+exit 0

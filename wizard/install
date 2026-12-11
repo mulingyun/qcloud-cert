@@ -1,0 +1,129 @@
+[
+  {
+    "stepTitle": "证书域名",
+    "items": [
+      {
+        "type": "text",
+        "field": "wizard_domains",
+        "label": "证书域名",
+        "initValue": "",
+        "helpText": "要签发证书的域名，第一个为主域名，多个用空格分隔。例：nas.example.com www.example.com。需已解析到本机，且由腾讯云 DNSPod 托管。",
+        "rules": [
+          {
+            "required": true,
+            "message": "请填写证书域名"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "stepTitle": "腾讯云 API 密钥",
+    "items": [
+      {
+        "type": "tips",
+        "helpText": "用于 DNS-01 验证时自动增删 _acme-challenge TXT 记录。密钥仅保存在本机应用配置目录，不会写入日志。请授予密钥 DNSPod 域名解析读写权限。"
+      },
+      {
+        "type": "tips",
+        "helpText": "<a href=\"https://console.cloud.tencent.com/cam/capi\" target=\"_blank\" rel=\"noopener\" style=\"color:#2b76f0;text-decoration:underline;\">👉 点此一键打开腾讯云 API 密钥管理页（新建 SecretId / SecretKey）</a><br>如链接不可点击，请复制此地址到浏览器：https://console.cloud.tencent.com/cam/capi"
+      },
+      {
+        "type": "text",
+        "field": "wizard_secret_id",
+        "label": "SecretId",
+        "initValue": "",
+        "rules": [
+          {
+            "required": true,
+            "message": "请填写 SecretId"
+          }
+        ]
+      },
+      {
+        "type": "password",
+        "field": "wizard_secret_key",
+        "label": "SecretKey",
+        "initValue": "",
+        "rules": [
+          {
+            "required": true,
+            "message": "请填写 SecretKey"
+          }
+        ]
+      },
+      {
+        "type": "select",
+        "field": "wizard_dns_provider",
+        "label": "DNS 验证方式",
+        "initValue": "tencent",
+        "helpText": "新版腾讯云 API 密钥（SecretId/SecretKey）选 tencent；旧版 DNSPod Token（DP_Id/DP_Key）选 dp。",
+        "options": [
+          {
+            "label": "腾讯云 API 密钥 (推荐)",
+            "value": "tencent"
+          },
+          {
+            "label": "DNSPod 老版 Token",
+            "value": "dp"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "stepTitle": "证书选项",
+    "items": [
+      {
+        "type": "select",
+        "field": "wizard_ca",
+        "label": "证书机构",
+        "initValue": "letsencrypt",
+        "options": [
+          {
+            "label": "Let's Encrypt (推荐)",
+            "value": "letsencrypt"
+          },
+          {
+            "label": "ZeroSSL",
+            "value": "zerossl"
+          }
+        ]
+      },
+      {
+        "type": "select",
+        "field": "wizard_keylen",
+        "label": "密钥类型",
+        "initValue": "2048",
+        "helpText": "RSA 2048 兼容性最好；ECC 更小更快，现代客户端均支持。",
+        "options": [
+          {
+            "label": "RSA 2048 (兼容性最好)",
+            "value": "2048"
+          },
+          {
+            "label": "ECC / ec-256 (更小更快)",
+            "value": "ec-256"
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "field": "wizard_renew_days",
+        "label": "续期提前天数",
+        "initValue": "30",
+        "helpText": "证书剩余有效期小于等于该天数时自动续期。",
+        "rules": [
+          {
+            "required": true,
+            "message": "请填写天数"
+          },
+          {
+            "pattern": "^[0-9]+$",
+            "message": "请填写数字"
+          }
+        ]
+      }
+    ]
+  }
+]

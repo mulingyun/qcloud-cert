@@ -1,0 +1,15 @@
+#!/bin/bash
+CMD_DIR="$(cd "$(dirname "$0")" && pwd)"
+APP="${TRIM_APPDEST:-/var/apps/qcloud-cert/target}"
+MAIN="$CMD_DIR/main"
+DIAG="$APP/diag.sh"
+PKGVAR="${TRIM_PKGVAR:-$APP/var}"
+
+[ -f "$DIAG" ] && bash "$DIAG" >/dev/null 2>&1 || true
+
+if [ -f "$MAIN" ]; then
+  bash "$MAIN" start >> "$PKGVAR/info.log" 2>&1 || true
+fi
+
+[ -f "$DIAG" ] && bash "$DIAG" >/dev/null 2>&1 || true
+exit 0

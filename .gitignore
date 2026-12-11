@@ -1,0 +1,17 @@
+# 签名安装包与开发者密钥（禁止入库）
+*.fpk
+developer.key
+developer.crt
+developer.csr
+*.pem
+*.p12
+
+# 运行时数据
+var/
+etc/
+__pycache__/
+*.pyc
+
+# 本地环境
+.env
+.DS_Store

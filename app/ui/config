@@ -1,0 +1,14 @@
+{
+  ".url": {
+    "qcloud-cert.main": {
+      "title": "证书续订",
+      "icon": "images/icon_{0}.png",
+      "type": "iframe",
+      "protocol": "",
+      "gatewayPrefix": "/app/qcloud-cert",
+      "gatewaySocket": "app.sock",
+      "url": "/app/qcloud-cert",
+      "allUsers": true
+    }
+  }
+}

@@ -95,7 +95,7 @@
 
 **Q：如何查看证书状态与日志？**
 - 日志：`${TRIM_PKGVAR}/cert.log`、`${TRIM_PKGVAR}/daemon.log`
-
+- 状态：SSH 执行 `bash ${TRIM_APPDEST}/certctl.sh status`
 
 ---
 
@@ -105,7 +105,7 @@
 qcloud-cert/
 ├── manifest              # 应用元数据
 ├── config/
-│   ├── privilege         # run-as=root（需写 /usr/trim 与 reload systemd）
+│   ├── privilege         # run-as=root（仅生命周期与部署守护用；页面服务降权运行）
 │   └── resource          # data-share：qcloud-cert/certs（供用户取证书）
 ├── wizard/
 │   ├── install           # 安装向导
@@ -125,8 +125,10 @@ qcloud-cert/
 └── qcloud-cert.fpk       # 打包产物
 ```
 
-## 六、安全说明
+## 六、安全说明（特权分离）
 
-- 应用以 root 运行：因为需要写 `/usr/trim/var/trim_connect/ssls/` 并 reload systemd 服务。应用无网络监听、无 Web 入口，攻击面小。
-- 密钥仅存于应用配置目录 `${TRIM_PKGETC}/config.conf`，权限 600，不写入日志。
+- **页面服务以应用包用户运行（非 root）**：统一网关后端 `server.py` 仅提供状态展示、日志读取与任务投递，不接触系统证书目录，也不执行任何特权命令。
+- **root 仅限必要特权操作**：证书签发、写入 `/usr/trim/var/trim_connect/ssls/` 与 reload systemd 由 root 守护进程 `daemon.sh` 承担；该进程不监听网络、不对用户开放，只处理页面投递的一次性任务与定时巡检。
+- **任务通道**：页面按钮只向 `${TRIM_PKGVAR}/triggers/` 写触发文件，由 root 守护消费，页面进程无法直接调用特权脚本；root 脚本与应用目录设置 sticky 位，防止被应用用户篡改。
+- **状态隔离**：页面读取的证书状态由 root 守护写成不含密钥的 `public_status.json`；密钥仅存于 `${TRIM_PKGETC}/config.conf`，权限 600，不写入日志。
 - 建议使用最小权限的子账号 API 密钥。

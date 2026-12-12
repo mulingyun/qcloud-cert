@@ -175,12 +175,35 @@ cmd_status() {
   echo "系统路径: $(detect_paths 2>/dev/null || echo '未探测到（请先在飞牛界面导入一次证书）')"
 }
 
+# 由 root daemon 调用：把证书状态写成不含任何密钥的公开 JSON，
+# 供非 root 的页面服务读取，避免页面进程接触权限 600 的配置文件与系统文件。
+cmd_publish_status() {
+  load_config || return 1
+  local left syspath domain
+  left="$(days_left "$STABLE/fullchain.pem")"
+  domain="${wizard_domains%% *}"
+  syspath="$(detect_paths 2>/dev/null | cut -d'|' -f1)"
+  [ -n "$syspath" ] || syspath="未探测到（请先在飞牛界面导入一次证书）"
+  local out="$PKGVAR/public_status.json"
+  # 用 json.dumps 转义，避免路径/域名中的引号或反斜杠破坏 JSON
+  python3 - "$out" "$domain" "$left" "$syspath" "$CERT_HOME" <<'PY' || return 1
+import json, sys
+out, domain, days, syspath, certdir = sys.argv[1:6]
+data = {"domain": domain, "days": days, "syspath": syspath, "certdir": certdir}
+with open(out, "w", encoding="utf-8") as f:
+    json.dump(data, f, ensure_ascii=False)
+PY
+  chmod 644 "$out" 2>/dev/null || true
+  return 0
+}
+
 case "${1:-}" in
-  write-config) write_config ;;
-  issue)        load_config && cmd_issue ;;
-  check)        cmd_check ;;
-  deploy)       load_config && cmd_deploy ;;
-  detect)       load_config && detect_paths ;;
-  status)       cmd_status ;;
-  *) echo "usage: certctl.sh {write-config|issue|check|deploy|detect|status}"; exit 1 ;;
+  write-config)   write_config ;;
+  issue)          load_config && cmd_issue ;;
+  check)          cmd_check ;;
+  deploy)         load_config && cmd_deploy ;;
+  detect)         load_config && detect_paths ;;
+  status)         cmd_status ;;
+  publish-status) cmd_publish_status ;;
+  *) echo "usage: certctl.sh {write-config|issue|check|deploy|detect|status|publish-status}"; exit 1 ;;
 esac

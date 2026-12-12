@@ -15,8 +15,13 @@ SHARE="${TRIM_DATA_SHARE_PATHS%%:*}"
   echo "TRIM_PKGVAR=$TRIM_PKGVAR"
   echo "TRIM_DATA_SHARE_PATHS=$TRIM_DATA_SHARE_PATHS"
   echo "TRIM_RUN_USERNAME=$TRIM_RUN_USERNAME"
+  echo "TRIM_USERNAME=$TRIM_USERNAME"
   echo "TRIM_SYS_VERSION=$TRIM_SYS_VERSION"
   echo "PATH=$PATH"
+  echo "--- 权限分离状态 ---"
+  ls -ld "$APPDEST" 2>&1
+  echo "app.sock: $(ls -l "$APPDEST/app.sock" 2>/dev/null || echo '(无)')"
+  echo "triggers: $(ls -ld "$PKGVAR/triggers" 2>/dev/null || echo '(无)')"
   echo "--- Python 探测 ---"
   for p in python3 python /var/apps/python312/target/bin/python3; do
     if command -v "$p" >/dev/null 2>&1; then

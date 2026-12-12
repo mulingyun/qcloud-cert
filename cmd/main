@@ -8,15 +8,37 @@ DAEMON="$APPBASE/daemon.sh"
 CTL="$APPBASE/certctl.sh"
 SERVER="$APPBASE/server.py"
 DIAG="$APPBASE/diag.sh"
+RUNUSER="${TRIM_USERNAME:-qcloudcert}"
+TRIGDIR="${TRIM_PKGVAR}/triggers"
 run_diag() { [ -f "$DIAG" ] && bash "$DIAG" >/dev/null 2>&1 || true; }
 
 export PATH=/var/apps/python312/target/bin:$PATH
 
+# 特权分离：仅页面服务进程降权到应用用户，daemon 仍以 root 运行承担证书部署。
+# 1) 应用目录设置 sticky 位并归应用组：应用用户可在其中创建 app.sock，
+#    但无法删除/替换 root 拥有的脚本（certctl.sh/daemon.sh/acme）。
+# 2) 运行时数据目录归应用用户，供页面服务写日志与投递触发文件。
+prepare_permissions() {
+  id "$RUNUSER" >/dev/null 2>&1 || return 0
+  local grp; grp="$(id -gn "$RUNUSER" 2>/dev/null || echo "$RUNUSER")"
+  [ -d "$APPBASE" ] && {
+    chgrp "$grp" "$APPBASE" 2>/dev/null || true
+    chmod 3775 "$APPBASE" 2>/dev/null || chmod 1775 "$APPBASE" 2>/dev/null || true
+  }
+  mkdir -p "$TRIGDIR" 2>/dev/null || true
+  chown -R "$RUNUSER:$grp" "${TRIM_PKGVAR}" 2>/dev/null || true
+  chmod 755 "$TRIGDIR" 2>/dev/null || true
+  # 确保 root 执行的脚本与 acme 目录不被应用用户篡改
+  chown root:root "$CTL" "$DAEMON" "$APPBASE/acme/acme.sh" 2>/dev/null || true
+  chmod 755 "$CTL" "$DAEMON" 2>/dev/null || true
+}
+
 find_python() {
   local p
-  for p in /var/apps/python312/target/bin/python3 python3 python; do
-    if command -v "$p" >/dev/null 2>&1; then echo "$p"; return 0; fi
-    [ -x "$p" ] && { echo "$p"; return 0; }
+  # runuser 会重置 PATH，必须返回解释器绝对路径
+  [ -x /var/apps/python312/target/bin/python3 ] && { echo /var/apps/python312/target/bin/python3; return 0; }
+  for p in python3 python; do
+    if command -v "$p" >/dev/null 2>&1; then command -v "$p"; return 0; fi
   done
   return 1
 }
@@ -62,11 +84,16 @@ start_web() {
   fi
   rm -f "$(web_socket)"
   local py; py="$(find_python)" || { log_msg "No python interpreter found for web server"; return 1; }
-  log_msg "Starting web server with $py ..."
-  "$py" -u "$SERVER" >> "$LOG_FILE" 2>&1 &
-  printf "%s" "$!" > "$WEB_PID_FILE"
+  log_msg "Starting web server as '$RUNUSER' with $py ..."
+  if id "$RUNUSER" >/dev/null 2>&1; then
+    runuser -u "$RUNUSER" -- "$py" -u "$SERVER" >> "$LOG_FILE" 2>&1 &
+  else
+    log_msg "Run user '$RUNUSER' missing, starting unprivileged web as nobody fallback"
+    runuser -u nobody -- "$py" -u "$SERVER" >> "$LOG_FILE" 2>&1 &
+  fi
+  # PID 由 server.py 自行写入 WEB_PID_FILE（runuser 会引入中间进程）
   local i=0
-  while [ "$i" -lt 10 ]; do
+  while [ "$i" -lt 12 ]; do
     web_is_healthy && return 0
     sleep 1; i=$((i + 1))
   done
@@ -75,8 +102,9 @@ start_web() {
 }
 
 start_all() {
+  prepare_permissions
   if [ -z "$(pid_from "$PID_FILE")" ]; then
-    log_msg "Starting cert daemon ..."
+    log_msg "Starting cert daemon (root) ..."
     bash "$DAEMON" >> "$LOG_FILE" 2>&1 &
     printf "%s" "$!" > "$PID_FILE"
   fi
